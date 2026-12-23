@@ -82,7 +82,13 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { Pagination as APagination, Table as ATable } from 'ant-design-vue';
+import {
+    Pagination as APagination,
+    Table as ATable,
+    TableSummary as ATableSummary,
+    TableSummaryCell as ATableSummaryCell,
+    TableSummaryRow as ATableSummaryRow,
+} from 'ant-design-vue';
 import { columnMeta, employees } from '../grid-data';
 
 const tableWrapRef = ref(null);

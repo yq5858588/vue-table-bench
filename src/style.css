@@ -62,10 +62,6 @@ body {
   overflow: hidden;
 }
 
-dx-license {
-  flex: 0 0 auto;
-}
-
 h1,
 h2 {
   font-family: var(--heading);
@@ -334,54 +330,4 @@ code {
   --social-bg: rgba(255, 255, 255, 0.05);
   --shadow: rgba(0, 0, 0, 0.45) 0 10px 15px -3px, rgba(0, 0, 0, 0.3) 0 4px 6px -2px;
   color-scheme: dark;
-}
-
-html[data-dx-density='compact'] .dx-datagrid-headers .dx-header-row,
-html[data-dx-density='compact'] .dx-datagrid-headers .dx-header-row > td {
-  height: 22px !important;
-  min-height: 22px !important;
-  padding-top: 1px !important;
-  padding-bottom: 1px !important;
-  line-height: 18px !important;
-}
-
-html[data-dx-density='compact'] .dx-datagrid-rowsview .dx-data-row,
-html[data-dx-density='compact'] .dx-datagrid-rowsview .dx-data-row > td {
-  height: 20px !important;
-  min-height: 20px !important;
-  padding-top: 1px !important;
-  padding-bottom: 1px !important;
-  line-height: 18px !important;
-}
-
-html[data-dx-density='compact'] .dx-datagrid-rowsview .dx-texteditor-input {
-  min-height: 18px !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-}
-
-html[data-dx-theme='winforms-gray'] .dx-datagrid-headers {
-  background: #e8e8e8 !important;
-}
-
-html[data-dx-theme='winforms-gray'] .dx-datagrid-headers .dx-header-row > td {
-  background: linear-gradient(180deg, #fff 0%, #f4f4f4 45%, #e6e6e6 100%) !important;
-  border-right: 1px solid #bcbcbc !important;
-  border-bottom: 1px solid #a8a8a8 !important;
-  box-shadow: none !important;
-  color: #2f2f2f !important;
-  font-weight: 600;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
-}
-
-html[data-dx-theme='winforms-gray'] .dx-datagrid-headers .dx-header-row > td:first-child {
-  border-left: 1px solid #a8a8a8 !important;
-}
-
-html[data-dx-theme='winforms-gray'] .dx-datagrid-rowsview .dx-data-row > td {
-  border-right: 1px solid #e6e6e6 !important;
-}
-
-html[data-dx-theme='winforms-gray'] .dx-datagrid-rowsview .dx-data-row.dx-row-alt > td {
-  background: #fafafa !important;
 }
