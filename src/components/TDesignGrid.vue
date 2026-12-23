@@ -1,5 +1,5 @@
 <template>
-    <div class="tdesign-page">
+    <div class="tdesign-page bench-frame">
         <div class="grid-toolbar">
             <div class="grid-tips">
                 <strong>{{ employees.length }} 行 / {{ columnMeta.length }} 列</strong>
@@ -27,7 +27,7 @@
         <div ref="tableWrapRef" class="table-wrap">
             <t-table
                 :columns="columns"
-                :data="groupedRows"
+                :data="pagedRows"
                 :disable-data-page="true"
                 :height="scrollHeight"
                 :scroll="tableScroll"
@@ -38,6 +38,20 @@
                 bordered
                 stripe
                 @cell-click="onCellClick"
+            />
+        </div>
+
+        <div class="pagination-bar">
+            <t-pagination
+                :current="currentPage"
+                :page-size="pageSize"
+                :total="totalRows"
+                :page-size-options="[20, 50, 100, 200, 1000]"
+                size="small"
+                show-jumper
+                show-page-size
+                @current-change="onPageChange"
+                @page-size-change="onPageSizeChange"
             />
         </div>
 
@@ -59,6 +73,8 @@ import { columnMeta, employees } from '../grid-data';
 
 const tableWrapRef = ref(null);
 const scrollHeight = ref(400);
+const currentPage = ref(1);
+const pageSize = ref(50);
 const groupFields = ref([]);
 const expandedGroups = ref(new Set());
 const contextMenu = ref({ visible: false, x: 0, y: 0, field: '' });
@@ -184,7 +200,7 @@ const rowNumberColumn = {
             const arrow = expandedGroups.value.has(row.__id) ? '▼' : '▶';
             return `${arrow} ${row.__label}  |  ${row.__count} 条  |  平均薪资 ¥${numberFormatter.format(row.__avg)}`;
         }
-        return String(rowIndex + 1);
+        return String((currentPage.value - 1) * pageSize.value + rowIndex + 1);
     },
 };
 
@@ -253,6 +269,20 @@ function isVisiblePath(path) {
 const groupedRows = computed(() =>
     buildGroupRows(tableRows, groupFields.value).filter((row) => isVisiblePath(row.__groupPath || []))
 );
+const totalRows = computed(() => groupedRows.value.length);
+const pagedRows = computed(() => {
+    const start = (currentPage.value - 1) * pageSize.value;
+    return groupedRows.value.slice(start, start + pageSize.value);
+});
+
+function onPageChange(page) {
+    currentPage.value = page;
+}
+
+function onPageSizeChange(size) {
+    pageSize.value = size;
+    currentPage.value = 1;
+}
 
 const totalSalary = employees.reduce((sum, row) => sum + row.salary, 0);
 const averageSalary = Math.round(totalSalary / employees.length);
@@ -440,6 +470,19 @@ onBeforeUnmount(() => {
     flex-direction: column;
     min-height: 0;
     overflow: hidden;
+}
+
+.pagination-bar {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    padding-top: 8px;
+}
+
+:deep(.t-table__th-cell-inner),
+:deep(.t-table__th-cell-inner .t-table__cell--title),
+:deep(.t-table__th-cell-inner .t-table__cell--title > div) {
+    white-space: nowrap;
 }
 
 .context-menu {

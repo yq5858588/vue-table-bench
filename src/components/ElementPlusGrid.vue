@@ -1,5 +1,5 @@
 <template>
-    <div class="element-page">
+    <div class="element-page bench-frame">
         <div class="grid-toolbar">
             <div class="grid-tips">
                 <strong>{{ employees.length }} 行 / {{ columnMeta.length }} 列</strong>
@@ -534,6 +534,10 @@ onActivated(() => tableRef.value?.doLayout());
     padding: 6px 10px;
     background: linear-gradient(180deg, #fff 0%, #f0f0f0 100%);
     border-top: 1px solid #a8a8a8;
+}
+
+.table-wrap :deep(.el-table__header-wrapper th .cell) {
+    white-space: nowrap;
 }
 
 .context-menu {

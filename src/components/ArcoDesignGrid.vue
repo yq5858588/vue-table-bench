@@ -1,5 +1,5 @@
 <template>
-    <div class="arco-page">
+    <div class="arco-page bench-frame">
         <div class="grid-toolbar">
             <div class="grid-tips">
                 <strong>{{ employees.length }} 行 / {{ columnMeta.length }} 列</strong>
@@ -430,7 +430,11 @@ async function updateScrollHeight() {
     await nextTick();
     const el = tableWrapRef.value;
     // 隐藏状态下 clientHeight 为 0，此时保留上一次的值，避免被错误重置成 200。
-    if (el && el.clientHeight > 0) scrollHeight.value = Math.max(200, el.clientHeight - 90);
+    if (!el || el.clientHeight <= 0) return;
+    const headerHeight = el.querySelector('.arco-table-header')?.offsetHeight || 0;
+    const footerHeight = el.querySelector('.arco-table-tfoot')?.offsetHeight || 0;
+    const paginationHeight = el.querySelector('.pagination-bar')?.offsetHeight || 0;
+    scrollHeight.value = Math.max(200, el.clientHeight - headerHeight - footerHeight - paginationHeight - 8);
 }
 
 let resizeObserver;
@@ -542,6 +546,10 @@ onBeforeUnmount(() => {
     flex: 0 0 auto;
     justify-content: flex-end;
     padding-top: 8px;
+}
+
+:deep(.arco-table-th-item-title) {
+    white-space: nowrap;
 }
 
 .context-menu {

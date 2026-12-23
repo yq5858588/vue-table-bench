@@ -1,5 +1,5 @@
 <template>
-    <div class="tabulator-page">
+    <div class="tabulator-page bench-frame">
         <div class="grid-toolbar">
             <div class="grid-tips">
                 <strong>{{ employees.length }} 行 / {{ columnMeta.length }} 列</strong>
@@ -297,6 +297,8 @@ onMounted(() => {
         const footer = tableEl.value?.querySelector('.tabulator-footer');
         if (footer && !footer.querySelector('.tabulator-footer-summary')) {
             footer.insertBefore(buildFooter(), footer.firstChild);
+            // 插入汇总条后 footer 变高，需要重算表格高度，避免初始分页栏被裁切
+            table.redraw(true);
         }
     });
 
@@ -437,6 +439,7 @@ onBeforeUnmount(() => {
     display: flex;
     align-items: center;
     gap: 4px;
+    white-space: nowrap;
 }
 
 .winforms-handles {

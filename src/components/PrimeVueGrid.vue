@@ -1,5 +1,5 @@
 <template>
-    <div class="prime-page">
+    <div class="prime-page bench-frame">
         <div class="grid-toolbar">
             <div class="grid-tips">
                 <strong>{{ employees.length }} 行 / {{ columnMeta.length }} 列</strong>
@@ -59,7 +59,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import { columnMeta, employees } from '../grid-data';
@@ -142,7 +142,9 @@ function onModeChange() {
 async function updateHostHeight() {
     await nextTick();
     const el = hostRef.value;
-    if (el && el.clientHeight > 0) hostHeight.value = el.clientHeight;
+    if (!el || el.clientHeight <= 0) return;
+    const paginatorHeight = el.querySelector('.p-datatable-paginator-bottom')?.offsetHeight || 0;
+    hostHeight.value = Math.max(200, el.clientHeight - paginatorHeight - 2);
 }
 
 let resizeObserver;
@@ -155,6 +157,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     resizeObserver?.disconnect();
+});
+
+watch(virtualMode, () => {
+    nextTick(updateHostHeight);
 });
 </script>
 
@@ -213,5 +219,10 @@ onBeforeUnmount(() => {
 .table-wrap :deep(.p-datatable) {
     flex: 1 1 auto;
     min-height: 0;
+}
+
+.table-wrap :deep(.p-datatable-thead > tr > th),
+.table-wrap :deep(.p-datatable-thead > tr > th .p-column-title) {
+    white-space: nowrap;
 }
 </style>

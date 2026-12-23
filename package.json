@@ -1,5 +1,5 @@
 {
-    "name": "devextreme-vue",
+    "name": "vue-table-bench",
     "private": true,
     "version": "0.0.0",
     "type": "module",
@@ -13,6 +13,7 @@
         "@layui/layui-vue": "^2.23.3",
         "@opentiny/vue": "^3.32.0",
         "@primeuix/themes": "^2.0.3",
+        "@quasar/extras": "^2.1.0",
         "@quasar/vite-plugin": "^2.0.2",
         "ant-design-vue": "^4.2.6",
         "element-plus": "^2.14.10",

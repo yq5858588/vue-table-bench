@@ -1,5 +1,5 @@
 <template>
-    <div class="tinyvue-page">
+    <div class="tinyvue-page bench-frame">
         <div class="grid-toolbar">
             <div class="grid-tips">
                 <strong>{{ employees.length }} 行 / {{ columnMeta.length }} 列</strong>
@@ -17,7 +17,7 @@
                 :optimization="optimization"
                 :remote-sort="true"
                 :height="gridHeight"
-                size="small"
+                size="mini"
                 border
                 stripe
                 show-overflow
@@ -32,6 +32,7 @@
                 :total="employees.length"
                 :page-sizes="[20, 50, 100, 200, 1000]"
                 layout="total, sizes, prev, pager, next, jumper"
+                align="left"
                 @page-change="onPageChange"
             />
         </div>
@@ -190,8 +191,14 @@ onBeforeUnmount(() => {
 .pager-wrap {
     display: flex;
     flex: 0 0 auto;
-    justify-content: flex-end;
+    justify-content: flex-start;
     padding-top: 8px;
+}
+
+:deep(.tiny-grid-header__column),
+:deep(.tiny-grid-header__column .tiny-grid-cell),
+:deep(.tiny-grid-header__column .tiny-grid-cell-text) {
+    white-space: nowrap;
 }
 </style>
 

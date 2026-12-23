@@ -1,5 +1,5 @@
 <template>
-    <div class="vxe-page">
+    <div class="vxe-page bench-frame">
         <div class="grid-toolbar">
             <div class="grid-tips">
                 <strong>{{ employees.length }} 行 / {{ columnMeta.length }} 列</strong>
@@ -74,14 +74,15 @@ const cellConfig = { height: 20, padding: false };
 const headerCellConfig = { height: 22, padding: false };
 const sortConfig = { multiple: true };
 const scrollX = { enabled: columnMeta.length > 50, gt: 0 };
-const scrollY = { enabled: true, gt: 200 };
+const scrollY = { enabled: true, gt: 200, mode: 'scroll' };
+const defaultFixed = columnMeta.length <= 10;
 
 const pagerConfig = {
     enabled: true,
     pageSize: 50,
     pageSizes: [20, 50, 100, 200],
     layouts: ['PrevPage', 'JumpNumber', 'NextPage', 'Sizes', 'Total'],
-    align: 'right',
+    align: 'left',
     background: true,
 };
 
@@ -144,7 +145,7 @@ function buildColumn(meta) {
         field: meta.field,
         title: meta.title,
         width: meta.width,
-        fixed: meta.fixed ? 'left' : null,
+        fixed: defaultFixed && meta.fixed ? 'left' : null,
         align: meta.align || 'left',
         sortable: true,
         filterMultiple: true,
@@ -175,7 +176,7 @@ const rowNumberColumn = {
     field: '__seq',
     title: '行号',
     width: 64,
-    fixed: 'left',
+    fixed: defaultFixed ? 'left' : null,
     align: 'right',
     sortable: false,
 };
@@ -231,7 +232,6 @@ function applySorts(data, sorts) {
 const filterConfig = {
     multiple: true,
     showIcon: true,
-    filterMethod: matchesFilter,
 };
 
 const proxyConfig = {
@@ -465,6 +465,10 @@ onActivated(() => {
 
 .vxe-grid-wrap .vxe-cell {
     font-size: 12px;
+}
+
+.vxe-grid-wrap .vxe-header--column .vxe-cell {
+    white-space: nowrap;
 }
 
 .vxe-handles {

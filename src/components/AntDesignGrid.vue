@@ -1,5 +1,5 @@
 <template>
-    <div class="ant-page">
+    <div class="ant-page bench-frame">
         <div class="grid-toolbar">
             <div class="grid-tips">
                 <strong>{{ employees.length }} 行 / {{ columnMeta.length }} 列</strong>
@@ -566,6 +566,11 @@ watch([groupFields, pageSize], updateScrollHeight);
     flex: 0 0 auto;
     justify-content: flex-end;
     padding-top: 8px;
+}
+
+.table-wrap :deep(.ant-table-thead > tr > th),
+.table-wrap :deep(.ant-table-column-title) {
+    white-space: nowrap;
 }
 
 .context-menu {

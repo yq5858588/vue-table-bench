@@ -1,5 +1,5 @@
 <template>
-    <div class="quasar-page">
+    <div class="quasar-page bench-frame">
         <div class="grid-toolbar">
             <div class="grid-tips">
                 <strong>{{ employees.length }} 行 / {{ columnMeta.length }} 列</strong>
@@ -190,6 +190,15 @@ watch(
 
 .quasar-host :deep(.q-table__middle table) {
     min-width: 1120px;
+}
+
+/* 表头固定在顶部，滚动表体时始终可见 */
+.quasar-host :deep(.q-table thead th) {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bg);
+    white-space: nowrap;
 }
 
 .quasar-host :deep(.rowno-cell) {

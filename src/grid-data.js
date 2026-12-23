@@ -1,6 +1,11 @@
-export const ROW_COUNT = 1000;
-// 表格总列数：改这里即可。默认 30 列，想看 100 列/1000 列就改成 100/1000。
-export const TOTAL_COLUMN_COUNT = 10;
+export const DEFAULT_ROW_COUNT = 1000;
+export const DEFAULT_COLUMN_COUNT = 30;
+export const BENCHMARK_ROW_OPTIONS = [100, 1000, 5000];
+export const BENCHMARK_COLUMN_OPTIONS = [10, 30, 100];
+
+export let ROW_COUNT = DEFAULT_ROW_COUNT;
+// 表格总列数：基准测试或日常页面统一通过 setGridSize 调整。
+export let TOTAL_COLUMN_COUNT = DEFAULT_COLUMN_COUNT;
 
 export const currencyFormat = { type: 'currency', currency: 'CNY', precision: 0 };
 export const integerFormat = { type: 'fixedPoint', precision: 0 };
@@ -33,12 +38,12 @@ const baseColumnMeta = [
         format: 'date',
         filterGroup: 'month',
     },
-    { field: 'city', title: '城市', type: 'string', width: 90 },
+    { field: 'city', title: '城市', type: 'string', width: 100 },
     {
         field: 'active',
         title: '在职',
         type: 'boolean',
-        width: 70,
+        width: 90,
         align: 'center',
         trueText: '是',
         falseText: '否',
@@ -47,7 +52,7 @@ const baseColumnMeta = [
         field: 'performance',
         title: '绩效分',
         type: 'number',
-        width: 90,
+        width: 110,
         align: 'right',
         format: 'integer',
         filterGroup: 10,
@@ -55,19 +60,19 @@ const baseColumnMeta = [
     },
 ];
 
-export const METRIC_COUNT = Math.max(0, TOTAL_COLUMN_COUNT - baseColumnMeta.length);
-export const COLUMN_COUNT = baseColumnMeta.length + METRIC_COUNT;
+export let METRIC_COUNT = Math.max(0, TOTAL_COLUMN_COUNT - baseColumnMeta.length);
+export let COLUMN_COUNT = baseColumnMeta.length + METRIC_COUNT;
 
-let seed = 20241127;
-function nextRandom() {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-}
-
-function generateEmployees() {
+function generateEmployees(rowCount, metricCount) {
     const rows = [];
+    let seed = 20241127;
 
-    for (let i = 0; i < ROW_COUNT; i++) {
+    function nextRandom() {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+    }
+
+    for (let i = 0; i < rowCount; i++) {
         const row = {
             id: i + 1,
             name: `${surnames[i % surnames.length]}${givenNames[(i * 7) % givenNames.length]}`,
@@ -80,7 +85,7 @@ function generateEmployees() {
             performance: 60 + Math.floor(nextRandom() * 40),
         };
 
-        for (let metric = 1; metric <= METRIC_COUNT; metric++) {
+        for (let metric = 1; metric <= metricCount; metric++) {
             row[`metric${String(metric).padStart(2, '0')}`] = Math.floor(nextRandom() * 10000);
         }
 
@@ -90,21 +95,46 @@ function generateEmployees() {
     return rows;
 }
 
-export const employees = generateEmployees();
+function buildColumnMeta(metricCount) {
+    return [
+        ...baseColumnMeta,
+        ...Array.from({ length: metricCount }, (_, index) => {
+            const number = String(index + 1).padStart(2, '0');
 
-export const columnMeta = [
-    ...baseColumnMeta,
-    ...Array.from({ length: METRIC_COUNT }, (_, index) => {
-        const number = String(index + 1).padStart(2, '0');
+            return {
+                field: `metric${number}`,
+                title: `指标 ${number}`,
+                type: 'number',
+                width: 110,
+                align: 'right',
+                format: 'integer',
+                filterGroup: 1000,
+            };
+        }),
+    ];
+}
 
-        return {
-            field: `metric${number}`,
-            title: `指标 ${number}`,
-            type: 'number',
-            width: 100,
-            align: 'right',
-            format: 'integer',
-            filterGroup: 1000,
-        };
-    }),
-];
+export const employees = [];
+export const columnMeta = [];
+
+/**
+ * 切换整个项目共享的表格数据规模。
+ * 原地修改数组，保证各组件已经持有的 employees / columnMeta 引用仍然有效。
+ */
+export function setGridSize(rows = DEFAULT_ROW_COUNT, columns = DEFAULT_COLUMN_COUNT) {
+    const safeRows = Math.max(1, Math.floor(Number(rows) || DEFAULT_ROW_COUNT));
+    const safeColumns = Math.max(baseColumnMeta.length, Math.floor(Number(columns) || DEFAULT_COLUMN_COUNT));
+    const metrics = safeColumns - baseColumnMeta.length;
+
+    ROW_COUNT = safeRows;
+    TOTAL_COLUMN_COUNT = safeColumns;
+    METRIC_COUNT = metrics;
+    COLUMN_COUNT = baseColumnMeta.length + metrics;
+
+    employees.splice(0, employees.length, ...generateEmployees(safeRows, metrics));
+    columnMeta.splice(0, columnMeta.length, ...buildColumnMeta(metrics));
+
+    return { rows: ROW_COUNT, columns: COLUMN_COUNT };
+}
+
+setGridSize(DEFAULT_ROW_COUNT, DEFAULT_COLUMN_COUNT);

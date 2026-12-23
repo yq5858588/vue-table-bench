@@ -16,7 +16,9 @@ import "tdesign-vue-next/es/style/index.css";
 import "vxe-pc-ui/lib/style.css";
 import "vxe-table/lib/style.css";
 import "quasar/dist/quasar.css";
+import "@quasar/extras/material-icons/material-icons.css";
 import "./style.css";
+import "./grid-frame.css";
 import App from "./App.vue";
 
 VxeUI.setI18n("zh-CN", zhCN);

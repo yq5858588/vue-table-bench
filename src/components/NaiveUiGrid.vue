@@ -1,6 +1,6 @@
 <template>
     <n-config-provider abstract :locale="zhCN" :date-locale="dateZhCN">
-        <div class="naive-page">
+        <div class="naive-page bench-frame">
             <div class="grid-toolbar">
                 <div class="grid-tips">
                     <strong>{{ employees.length }} 行 / {{ columnMeta.length }} 列</strong>
@@ -220,7 +220,8 @@ const columns = computed(() => {
         ...columnMeta.map((meta) => ({
             key: meta.field,
             title: renderHeader(meta),
-            width: meta.width,
+            // 预留自定义分组/固定手柄和 Naive 内置排序过滤图标的空间，避免表头内容重叠
+            width: meta.width + 50,
             align: meta.align || 'left',
             resizable: true,
             sorter: groupField.value ? false : (a, b) => compareValues(a[meta.field], b[meta.field]),
@@ -240,7 +241,7 @@ const columns = computed(() => {
 });
 
 const totalColumnWidth = computed(() =>
-    64 + columnMeta.reduce((sum, meta) => sum + (meta.width || 100), 0)
+    64 + columnMeta.reduce((sum, meta) => sum + (meta.width || 100) + 50, 0)
 );
 
 // naive-ui 没有 group-by，分组用树形数据（children）表达
@@ -461,6 +462,11 @@ onBeforeUnmount(() => {
     display: inline-flex;
     align-items: center;
     gap: 2px;
+    white-space: nowrap;
+}
+
+:deep(.n-data-table-th),
+:deep(.n-data-table-th__title) {
     white-space: nowrap;
 }
 

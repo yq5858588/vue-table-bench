@@ -1,0 +1,170 @@
+/* 统一 Layui 风格：页面内部 工具栏 + 表格 + 分页 共用同一个边框容器 */
+.workspace .bench-frame.bench-frame {
+    margin: 6px 8px 8px;
+    padding: 0;
+    border: 1px solid #d2d2d2;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.workspace .bench-frame .grid-toolbar {
+    margin: 0;
+    padding: 5px 9px;
+    min-height: 28px;
+    border-bottom: 1px solid #d9d9d9;
+    background: linear-gradient(180deg, #fcfcfc 0%, #f2f2f2 100%);
+    box-sizing: border-box;
+    gap: 6px 14px;
+}
+
+.workspace .bench-frame .grid-tips {
+    gap: 4px 14px;
+    font-size: 12px;
+    line-height: 1.35;
+    color: #555;
+}
+
+.workspace .bench-frame .grid-tips strong {
+    color: #222;
+    font-weight: 600;
+}
+
+.workspace .bench-frame .mode-toggle,
+.workspace .bench-frame .virtual-toggle {
+    font-size: 12px;
+}
+
+.workspace .bench-frame .group-panel {
+    margin: 0;
+    min-height: 24px;
+    padding: 3px 9px;
+    border: 0;
+    border-bottom: 1px solid #d9d9d9;
+    background: #fafafa;
+    font-size: 12px;
+    box-sizing: border-box;
+}
+
+.workspace .bench-frame .group-panel.has-groups {
+    border-style: solid;
+    border-width: 0 0 1px 0;
+}
+
+.workspace .bench-frame .group-panel-label {
+    white-space: nowrap;
+}
+
+.workspace .bench-frame .table-wrap,
+.workspace .bench-frame .vxe-grid-wrap,
+.workspace .bench-frame .tabulator-table {
+    border: 0;
+    margin: 0;
+    background: #fff;
+}
+
+.workspace .bench-frame .pagination-bar,
+.workspace .bench-frame .pager-wrap {
+    margin: 0;
+    padding: 4px 9px;
+    border-top: 1px solid #d9d9d9;
+    background: linear-gradient(180deg, #fff 0%, #f1f1f1 100%);
+    justify-content: flex-start;
+    align-items: center;
+    min-height: 32px;
+    box-sizing: border-box;
+}
+
+/* Naive UI 内置分页 */
+.workspace .bench-frame .n-data-table__pagination {
+    margin: 0 !important;
+    padding: 4px 9px !important;
+    min-height: 32px;
+    justify-content: flex-start !important;
+    border-top: 1px solid #d9d9d9;
+    background: linear-gradient(180deg, #fff 0%, #f1f1f1 100%);
+    box-sizing: border-box;
+}
+
+.workspace .bench-frame .n-data-table__pagination .n-pagination {
+    justify-content: flex-start;
+}
+
+/* Quasar QTable 内置底部分页 */
+.workspace .bench-frame .q-table__container,
+.workspace .bench-frame .q-table {
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+.workspace .bench-frame .q-table__bottom {
+    justify-content: flex-start !important;
+    padding: 2px 8px !important;
+    min-height: 32px;
+    border-top: 1px solid #d9d9d9;
+    background: linear-gradient(180deg, #fff 0%, #f1f1f1 100%) !important;
+    font-size: 12px;
+    box-sizing: border-box;
+}
+
+.workspace .bench-frame .q-table__bottom .q-table__separator {
+    display: none;
+}
+
+/* PrimeVue DataTable 内置分页 */
+.workspace .bench-frame .p-datatable {
+    border: 0;
+}
+
+.workspace .bench-frame .p-datatable .p-paginator {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 2px;
+    padding: 3px 8px;
+    min-height: 32px;
+    border-top: 1px solid #d9d9d9;
+    border-radius: 0;
+    background: linear-gradient(180deg, #fff 0%, #f1f1f1 100%);
+    font-size: 12px;
+}
+
+.workspace .bench-frame .p-datatable .p-paginator button,
+.workspace .bench-frame .p-datatable .p-paginator .p-paginator-page {
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    font-size: 12px;
+}
+
+.workspace .bench-frame .p-datatable .p-paginator .p-paginator-current {
+    margin-left: 6px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+/* VXE 内置分页 */
+.workspace .bench-frame .vxe-grid-wrap .vxe-grid--pager-wrapper {
+    padding: 0 8px;
+    border-top: 1px solid #d9d9d9;
+    background: linear-gradient(180deg, #fff 0%, #f1f1f1 100%);
+}
+
+/* Tabulator 内置分页 */
+.workspace .bench-frame .tabulator-table .tabulator-footer {
+    padding: 2px 8px;
+    border-top: 1px solid #d9d9d9;
+    background: linear-gradient(180deg, #fff 0%, #f1f1f1 100%);
+}
+
+.workspace .bench-frame .tabulator-table .tabulator-footer .tabulator-page {
+    padding: 2px 6px;
+    min-width: 24px;
+    font-size: 12px;
+}
+
+.workspace .bench-frame .tabulator-table .tabulator-footer .tabulator-paginator {
+    text-align: left;
+}

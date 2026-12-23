@@ -331,3 +331,8 @@ code {
   --shadow: rgba(0, 0, 0, 0.45) 0 10px 15px -3px, rgba(0, 0, 0, 0.3) 0 4px 6px -2px;
   color-scheme: dark;
 }
+
+/* Quasar 全局 .block { display: block !important } 会覆盖 TinyGrid loading 遮罩的内联 display:none */
+.tiny-grid-loading.block[style*="display: none"] {
+  display: none !important;
+}

@@ -182,4 +182,8 @@ function onSortChange(key, type) {
     min-height: 0;
     overflow: hidden;
 }
+
+.table-wrap :deep(.layui-table-header th .layui-table-cell) {
+    white-space: nowrap;
+}
 </style>

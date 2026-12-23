@@ -1,5 +1,7 @@
 <script setup>
 import { ref } from 'vue';
+import { GRID_CATALOG } from './grid-catalog';
+import BenchmarkHome from './components/BenchmarkHome.vue';
 import TabulatorGrid from './components/TabulatorGrid.vue';
 import VxeTableGrid from './components/VxeTableGrid.vue';
 import ElementPlusGrid from './components/ElementPlusGrid.vue';
@@ -12,7 +14,17 @@ import TinyVueGrid from './components/TinyVueGrid.vue';
 import PrimeVueGrid from './components/PrimeVueGrid.vue';
 import QuasarGrid from './components/QuasarGrid.vue';
 
-const activePage = ref('tabulator');
+const activePage = ref('home');
+const navPages = [
+    { id: 'home', name: '首页', version: 'Benchmark', badge: '基准', badgeClass: 'bench' },
+    ...GRID_CATALOG.map((item) => ({
+        id: item.id,
+        name: item.name,
+        version: item.version,
+        badge: '免费',
+        badgeClass: 'free',
+    })),
+];
 </script>
 
 <template>
@@ -24,55 +36,26 @@ const activePage = ref('tabulator');
             </div>
 
             <div class="nav-list">
-                <button type="button" class="nav-item" :class="{ active: activePage === 'tabulator' }" @click="activePage = 'tabulator'">
-                    <span class="nav-name">Tabulator</span>
-                    <span class="nav-meta"><span class="nav-version">v6.7.1</span><span class="nav-badge free">免费</span></span>
-                </button>
-                <button type="button" class="nav-item" :class="{ active: activePage === 'vxe' }" @click="activePage = 'vxe'">
-                    <span class="nav-name">VXE Table</span>
-                    <span class="nav-meta"><span class="nav-version">v4.24.17</span><span class="nav-badge free">免费</span></span>
-                </button>
-                <button type="button" class="nav-item" :class="{ active: activePage === 'elementplus' }" @click="activePage = 'elementplus'">
-                    <span class="nav-name">Element Plus</span>
-                    <span class="nav-meta"><span class="nav-version">v2.14.10</span><span class="nav-badge free">免费</span></span>
-                </button>
-                <button type="button" class="nav-item" :class="{ active: activePage === 'arco' }" @click="activePage = 'arco'">
-                    <span class="nav-name">Arco Design Vue</span>
-                    <span class="nav-meta"><span class="nav-version">v2.59.0</span><span class="nav-badge free">免费</span></span>
-                </button>
-                <button type="button" class="nav-item" :class="{ active: activePage === 'antd' }" @click="activePage = 'antd'">
-                    <span class="nav-name">Ant Design Vue</span>
-                    <span class="nav-meta"><span class="nav-version">v4.2.6</span><span class="nav-badge free">免费</span></span>
-                </button>
-                <button type="button" class="nav-item" :class="{ active: activePage === 'tdesign' }" @click="activePage = 'tdesign'">
-                    <span class="nav-name">TDesign Vue Next</span>
-                    <span class="nav-meta"><span class="nav-version">v1.21.1</span><span class="nav-badge free">免费</span></span>
-                </button>
-                <button type="button" class="nav-item" :class="{ active: activePage === 'naive' }" @click="activePage = 'naive'">
-                    <span class="nav-name">Naive UI</span>
-                    <span class="nav-meta"><span class="nav-version">v2.45.3</span><span class="nav-badge free">免费</span></span>
-                </button>
-                <button type="button" class="nav-item" :class="{ active: activePage === 'layui' }" @click="activePage = 'layui'">
-                    <span class="nav-name">Layui-Vue</span>
-                    <span class="nav-meta"><span class="nav-version">v2.23.3</span><span class="nav-badge free">免费</span></span>
-                </button>
-                <button type="button" class="nav-item" :class="{ active: activePage === 'tinyvue' }" @click="activePage = 'tinyvue'">
-                    <span class="nav-name">TinyVue</span>
-                    <span class="nav-meta"><span class="nav-version">v3.32.0</span><span class="nav-badge free">免费</span></span>
-                </button>
-                <button type="button" class="nav-item" :class="{ active: activePage === 'primevue' }" @click="activePage = 'primevue'">
-                    <span class="nav-name">PrimeVue</span>
-                    <span class="nav-meta"><span class="nav-version">v4.5.5</span><span class="nav-badge free">免费</span></span>
-                </button>
-                <button type="button" class="nav-item" :class="{ active: activePage === 'quasar' }" @click="activePage = 'quasar'">
-                    <span class="nav-name">Quasar</span>
-                    <span class="nav-meta"><span class="nav-version">v2.37.0</span><span class="nav-badge free">免费</span></span>
+                <button
+                    v-for="page in navPages"
+                    :key="page.id"
+                    type="button"
+                    class="nav-item"
+                    :class="{ active: activePage === page.id }"
+                    @click="activePage = page.id"
+                >
+                    <span class="nav-name">{{ page.name }}</span>
+                    <span class="nav-meta">
+                        <span class="nav-version">{{ page.version }}</span>
+                        <span class="nav-badge" :class="page.badgeClass">{{ page.badge }}</span>
+                    </span>
                 </button>
             </div>
         </aside>
 
         <main class="workspace">
-            <KeepAlive>
+            <BenchmarkHome v-if="activePage === 'home'" @select="activePage = $event" />
+            <KeepAlive v-else>
                 <TabulatorGrid v-if="activePage === 'tabulator'" />
                 <VxeTableGrid v-else-if="activePage === 'vxe'" />
                 <ElementPlusGrid v-else-if="activePage === 'elementplus'" />
@@ -98,6 +81,7 @@ const activePage = ref('tabulator');
     height: 100%;
     min-height: 0;
     overflow: hidden;
+    background: #f6f4fb;
 }
 
 .side-nav {
@@ -325,6 +309,12 @@ const activePage = ref('tabulator');
     color: #217a4d;
 }
 
+.nav-badge.bench {
+    border-color: rgba(139, 92, 246, 0.2);
+    background: #f2ecff;
+    color: #6d28d9;
+}
+
 .nav-badge.paid {
     border-color: rgba(217, 119, 6, 0.18);
     background: #fff4e6;
@@ -360,6 +350,12 @@ const activePage = ref('tabulator');
     color: #6ee7b7;
 }
 
+:global(:root.app-dark) .nav-badge.bench {
+    border-color: rgba(167, 139, 250, 0.28);
+    background: rgba(139, 92, 246, 0.16);
+    color: #d8c7ff;
+}
+
 :global(:root.app-dark) .nav-badge.paid {
     border-color: rgba(251, 191, 36, 0.22);
     background: rgba(245, 158, 11, 0.13);
@@ -367,11 +363,34 @@ const activePage = ref('tabulator');
 }
 
 .workspace {
+    position: relative;
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+    margin: 5px;
+    border: 1px solid #e6e0f2;
+    border-radius: 5px;
+    background: linear-gradient(180deg, #ffffff 0%, #fdfcff 100%);
+    box-shadow:
+        0 12px 26px -20px rgba(55, 38, 95, 0.32),
+        0 2px 6px rgba(55, 38, 95, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    box-sizing: border-box;
     overflow: hidden;
+}
+
+:global(:root.app-dark) .app-shell {
+    background: #11121a;
+}
+
+:global(:root.app-dark) .workspace {
+    border-color: #303240;
+    background: linear-gradient(180deg, #1d1e29 0%, #191a23 100%);
+    box-shadow:
+        0 12px 26px -20px rgba(0, 0, 0, 0.8),
+        0 2px 6px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 </style>
