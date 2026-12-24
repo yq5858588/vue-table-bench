@@ -35,12 +35,14 @@
                 ref="gridRef"
                 :columns="columns"
                 :height="'100%'"
+                :fit="false"
                 :border="true"
                 :stripe="true"
                 size="mini"
                 :show-footer="true"
                 :footer-method="footerMethod"
                 :column-config="columnConfig"
+                :column-drag-config="columnDragConfig"
                 :row-config="rowConfig"
                 :cell-config="cellConfig"
                 :header-cell-config="headerCellConfig"
@@ -51,15 +53,15 @@
                 :scroll-y="scrollY"
                 :pager-config="pagerConfig"
                 :proxy-config="proxyConfig"
-                @ready="addHeaderHandles"
-                @data-rendered="addHeaderHandles"
+                @ready="onGridReady"
+                @data-rendered="onGridDataRendered"
             />
         </div>
     </div>
 </template>
 
 <script setup>
-import { computed, nextTick, onActivated, onMounted, ref } from 'vue';
+import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref } from 'vue';
 import { columnMeta, employees } from '../grid-data';
 
 const gridRef = ref(null);
@@ -69,12 +71,16 @@ const fieldTitles = Object.fromEntries(columnMeta.map((meta) => [meta.field, met
 const numberFormatter = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });
 
 const columnConfig = { drag: true, resizable: true, useKey: true };
+const columnDragConfig = { animation: false, showIcon: false, showGuidesStatus: false, showDragTip: false };
 const rowConfig = { keyField: 'id' };
 const cellConfig = { height: 20, padding: false };
 const headerCellConfig = { height: 22, padding: false };
 const sortConfig = { multiple: true };
-const scrollX = { enabled: columnMeta.length > 50, gt: 0 };
-const scrollY = { enabled: true, gt: 200, mode: 'scroll' };
+// 每页仅 50 行、30 列，全量单元格约 1500 个：此规模下 VXE 虚拟滚动会在滚动过程中
+// 持续做区间计算和单元格 diff，实测比浏览器原生滚动更卡。关闭虚拟滚动，交给原生合成器。
+// 若未来改为不分页、单次渲染数千行，再重新评估开启 scrollX/scrollY。
+const scrollX = { enabled: false };
+const scrollY = { enabled: false };
 const defaultFixed = columnMeta.length <= 10;
 
 const pagerConfig = {
@@ -347,13 +353,33 @@ function addHeaderHandles() {
     });
 }
 
+let handleTimer = null;
+
+function scheduleHeaderHandles(delay = 30) {
+    window.clearTimeout(handleTimer);
+    handleTimer = window.setTimeout(addHeaderHandles, delay);
+}
+
+function onGridReady() {
+    scheduleHeaderHandles(30);
+}
+
+function onGridDataRendered() {
+    scheduleHeaderHandles(30);
+}
+
 onMounted(() => {
-    nextTick(addHeaderHandles);
+    nextTick(() => scheduleHeaderHandles(30));
 });
 
-// keep-alive 重新激活后重新计算布局，避免隐藏期间窗口尺寸变化导致高度错误。
+// keep-alive 重新激活后做轻量高度重算，避免强制重算全部列宽造成卡顿。
 onActivated(() => {
-    gridRef.value?.recalculate?.(true);
+    gridRef.value?.recalculate?.();
+    nextTick(() => scheduleHeaderHandles(30));
+});
+
+onBeforeUnmount(() => {
+    window.clearTimeout(handleTimer);
 });
 </script>
 

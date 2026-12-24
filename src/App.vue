@@ -1,20 +1,13 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, getCurrentInstance, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowReactive } from 'vue';
 import { GRID_CATALOG } from './grid-catalog';
+import { loadGridComponent, preloadGridComponent } from './grid-registry';
 import BenchmarkHome from './components/BenchmarkHome.vue';
-import TabulatorGrid from './components/TabulatorGrid.vue';
-import VxeTableGrid from './components/VxeTableGrid.vue';
-import ElementPlusGrid from './components/ElementPlusGrid.vue';
-import ArcoDesignGrid from './components/ArcoDesignGrid.vue';
-import AntDesignGrid from './components/AntDesignGrid.vue';
-import NaiveUiGrid from './components/NaiveUiGrid.vue';
-import TDesignGrid from './components/TDesignGrid.vue';
-import LayuiVueGrid from './components/LayuiVueGrid.vue';
-import TinyVueGrid from './components/TinyVueGrid.vue';
-import PrimeVueGrid from './components/PrimeVueGrid.vue';
-import QuasarGrid from './components/QuasarGrid.vue';
 
+const app = getCurrentInstance().appContext.app;
 const activePage = ref('home');
+const renderedPage = ref('home');
+const cachedPages = reactive(new Set());
 const navPages = [
     { id: 'home', name: '首页', version: 'Benchmark', badge: '基准', badgeClass: 'bench' },
     ...GRID_CATALOG.map((item) => ({
@@ -25,6 +18,76 @@ const navPages = [
         badgeClass: 'free',
     })),
 ];
+
+const loadedGrids = shallowReactive({});
+const loadingGrid = ref(false);
+let switchSeq = 0;
+
+async function ensurePageLoaded(id) {
+    if (id === 'home' || loadedGrids[id]) return;
+    const component = await loadGridComponent(id, app);
+    if (!loadedGrids[id]) loadedGrids[id] = markRaw(component);
+}
+
+// 已缓存实例直接恢复；首次挂载先更新导航高亮并显示加载层，让浏览器画完一帧后再挂载表格。
+async function selectPage(id) {
+    const seq = ++switchSeq;
+    activePage.value = id;
+    if (id === 'home') {
+        renderedPage.value = 'home';
+        loadingGrid.value = false;
+        return;
+    }
+    if (cachedPages.has(id) && loadedGrids[id]) {
+        renderedPage.value = id;
+        loadingGrid.value = false;
+        return;
+    }
+    loadingGrid.value = true;
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 16));
+    try {
+        await ensurePageLoaded(id);
+        if (seq !== switchSeq) return;
+        renderedPage.value = id;
+        cachedPages.add(id);
+        await nextTick();
+    } catch (error) {
+        console.error(error);
+    } finally {
+        if (seq === switchSeq && activePage.value === id) loadingGrid.value = false;
+    }
+}
+
+const activeGridComponent = computed(() =>
+    renderedPage.value === 'home' ? null : loadedGrids[renderedPage.value] || null
+);
+const showGridLoading = computed(() => loadingGrid.value && activePage.value !== 'home');
+
+function preloadPage(id) {
+    if (id !== 'home' && !loadedGrids[id]) {
+        preloadGridComponent(id, app);
+        ensurePageLoaded(id).catch(() => {});
+    }
+}
+
+let idleHandle = null;
+let idleTimer = null;
+
+onMounted(() => {
+    // VXE Table 依赖和首屏渲染最重，空闲时提前把模块与样式准备好，避免首次点击等待。
+    const warmVxe = () => preloadPage('vxe');
+    if (typeof window.requestIdleCallback === 'function') {
+        idleHandle = window.requestIdleCallback(warmVxe, { timeout: 150 });
+    } else {
+        idleTimer = window.setTimeout(warmVxe, 100);
+    }
+});
+
+onBeforeUnmount(() => {
+    if (idleHandle != null) window.cancelIdleCallback?.(idleHandle);
+    if (idleTimer != null) window.clearTimeout(idleTimer);
+});
 </script>
 
 <template>
@@ -42,7 +105,9 @@ const navPages = [
                     type="button"
                     class="nav-item"
                     :class="{ active: activePage === page.id }"
-                    @click="activePage = page.id"
+                    @click="selectPage(page.id)"
+                    @mouseenter="preloadPage(page.id)"
+                    @focus="preloadPage(page.id)"
                 >
                     <span class="nav-name">{{ page.name }}</span>
                     <span class="nav-meta">
@@ -54,20 +119,14 @@ const navPages = [
         </aside>
 
         <main class="workspace">
-            <BenchmarkHome v-if="activePage === 'home'" @select="activePage = $event" />
-            <KeepAlive v-else>
-                <TabulatorGrid v-if="activePage === 'tabulator'" />
-                <VxeTableGrid v-else-if="activePage === 'vxe'" />
-                <ElementPlusGrid v-else-if="activePage === 'elementplus'" />
-                <ArcoDesignGrid v-else-if="activePage === 'arco'" />
-                <AntDesignGrid v-else-if="activePage === 'antd'" />
-                <TDesignGrid v-else-if="activePage === 'tdesign'" />
-                <NaiveUiGrid v-else-if="activePage === 'naive'" />
-                <LayuiVueGrid v-else-if="activePage === 'layui'" />
-                <TinyVueGrid v-else-if="activePage === 'tinyvue'" />
-                <PrimeVueGrid v-else-if="activePage === 'primevue'" />
-                <QuasarGrid v-else-if="activePage === 'quasar'" />
+            <KeepAlive :max="12">
+                <BenchmarkHome v-if="renderedPage === 'home'" key="home" @select="selectPage" />
+                <component v-else :is="activeGridComponent || undefined" :key="renderedPage" />
             </KeepAlive>
+            <div v-if="showGridLoading" class="grid-loading">
+                <span class="grid-loading-dot"></span>
+                <span>正在加载组件...</span>
+            </div>
         </main>
     </div>
 </template>

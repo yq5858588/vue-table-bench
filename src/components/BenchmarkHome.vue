@@ -193,7 +193,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import {
     BENCHMARK_COLUMN_OPTIONS,
     BENCHMARK_ROW_OPTIONS,
@@ -202,33 +202,10 @@ import {
     setGridSize,
 } from '../grid-data';
 import { GRID_CATALOG } from '../grid-catalog';
-import TabulatorGrid from './TabulatorGrid.vue';
-import VxeTableGrid from './VxeTableGrid.vue';
-import ElementPlusGrid from './ElementPlusGrid.vue';
-import ArcoDesignGrid from './ArcoDesignGrid.vue';
-import AntDesignGrid from './AntDesignGrid.vue';
-import TDesignGrid from './TDesignGrid.vue';
-import NaiveUiGrid from './NaiveUiGrid.vue';
-import LayuiVueGrid from './LayuiVueGrid.vue';
-import TinyVueGrid from './TinyVueGrid.vue';
-import PrimeVueGrid from './PrimeVueGrid.vue';
-import QuasarGrid from './QuasarGrid.vue';
+import { loadGridComponent } from '../grid-registry';
 
 const emit = defineEmits(['select']);
-
-const COMPONENT_MAP = {
-    tabulator: TabulatorGrid,
-    vxe: VxeTableGrid,
-    elementplus: ElementPlusGrid,
-    arco: ArcoDesignGrid,
-    antd: AntDesignGrid,
-    tdesign: TDesignGrid,
-    naive: NaiveUiGrid,
-    layui: LayuiVueGrid,
-    tinyvue: TinyVueGrid,
-    primevue: PrimeVueGrid,
-    quasar: QuasarGrid,
-};
+const app = getCurrentInstance().appContext.app;
 
 const STORAGE_KEY = 'vue-table-bench-results-v1';
 const memorySupported = typeof performance !== 'undefined' && 'memory' in performance;
@@ -654,6 +631,7 @@ async function measureFilter(host, id, filterSupport) {
 }
 
 async function measureComponent(meta) {
+    const GridComponent = await loadGridComponent(meta.id, app);
     stageComponent.value = null;
     stageKey.value++;
     await nextTick();
@@ -662,7 +640,7 @@ async function measureComponent(meta) {
 
     const memoryBefore = readHeap();
     const renderStarted = performance.now();
-    stageComponent.value = COMPONENT_MAP[meta.id];
+    stageComponent.value = GridComponent;
     stageKey.value++;
     await nextTick();
     const host = stageHostRef.value;
@@ -692,7 +670,7 @@ async function measureComponent(meta) {
     await nextTick();
     await nextFrame();
     checkCanceled();
-    stageComponent.value = COMPONENT_MAP[meta.id];
+    stageComponent.value = GridComponent;
     stageKey.value++;
     await nextTick();
     await waitForReady(stageHostRef.value);
