@@ -1,0 +1,23 @@
+{
+    // 使用 IntelliSense 了解相关属性。
+    // 悬停以查看现有属性的描述。
+    // 欲了解更多信息，请访问: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            // 启动 vite 开发服务器，就绪后交给系统默认浏览器（当前为搜狗）打开
+            "type": "node-terminal",
+            "request": "launch",
+            "name": "启动 Vite 并打开默认浏览器（搜狗）",
+            "command": "npm run dev",
+            "cwd": "${workspaceFolder}",
+            "serverReadyAction": {
+                // 匹配 vite 输出：Local:   http://localhost:5173/
+                "pattern": "Local:\\s+(https?://\\S+)",
+                "uriFormat": "%s",
+                "action": "openExternally",
+                "killOnServerStop": true
+            }
+        }
+    ]
+}

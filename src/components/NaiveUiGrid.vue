@@ -6,7 +6,8 @@
                     <strong>{{ employees.length }} 行 / {{ columnMeta.length }} 列</strong>
                     <span>列头点击排序</span>
                     <span>列头漏斗图标过滤</span>
-                    <span>拖动列边界调整列宽</span>
+                    <span>右键列头：排序 / 分组</span>
+                    <span>拖列头 ▤ 到分组面板可多列分组</span>
                     <span>点列头 📌 固定 / 取消固定</span>
                     <label class="virtual-toggle" title="naive-ui 同时支持行虚拟滚动和列虚拟滚动">
                         <input type="checkbox" v-model="virtualScroll" />
@@ -20,30 +21,32 @@
 
             <div
                 class="group-panel"
-                :class="{ 'has-groups': !!groupField }"
+                :class="{ 'has-groups': groupFields.length > 0 }"
                 @dragover.prevent
                 @drop.prevent="onGroupDrop"
             >
                 <span class="group-panel-label">分组面板</span>
-                <span v-if="!groupField" class="group-panel-empty">
-                    把列头右侧的 ▤ 拖到这里进行分组（naive-ui 用树形数据实现，分组时虚拟滚动会自动关闭）
+                <span v-if="groupFields.length === 0" class="group-panel-empty">
+                    右键列头，或把列头右侧的 ▤ 拖到这里进行多列分组（naive-ui 用树形数据实现，分组时虚拟滚动会自动关闭）
                 </span>
                 <div v-else class="group-chips">
-                    <span class="group-chip">
-                        {{ fieldTitles[groupField] }}
-                        <button type="button" title="取消分组" @click="clearGroup">×</button>
+                    <span v-for="field in groupFields" :key="field" class="group-chip">
+                        {{ fieldTitles[field] || titleOf(field) }}
+                        <button type="button" title="取消分组" @click="removeGroup(field)">×</button>
                     </span>
-                    <button type="button" class="clear-groups" @click="clearGroup">清除分组</button>
+                    <button type="button" class="clear-groups" @click="clearGroups">清除分组</button>
                 </div>
             </div>
 
-            <div ref="wrapRef" class="table-wrap">
+            <div ref="wrapRef" class="table-wrap" @contextmenu="onWrapperContextMenu">
                 <n-data-table
+                    ref="tableRef"
                     :columns="columns"
                     :data="displayData"
                     :row-key="rowKey"
                     :summary="summary"
                     :pagination="pagination"
+                    :expanded-row-keys="expandedRowKeys"
                     :scroll-x="totalColumnWidth"
                     :style="{ height: tableHeight + 'px' }"
                     flex-height
@@ -52,20 +55,48 @@
                     striped
                     size="small"
                     :default-expand-all="false"
+                    @update:expanded-row-keys="onExpandedChange"
                 />
+            </div>
+
+            <div
+                v-if="contextMenu.visible"
+                class="context-menu"
+                :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
+                @click.stop
+            >
+                <button type="button" @click="menuSort('ascend')">升序</button>
+                <button type="button" @click="menuSort('descend')">降序</button>
+                <button type="button" @click="menuSort(null)">不排序</button>
+                <button type="button" @click="menuGroup">通过该列分组</button>
+                <button type="button" @click="menuClearGroups">取消所有分组</button>
             </div>
         </div>
     </n-config-provider>
 </template>
 
 <script setup>
-import { computed, h, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { NConfigProvider, NDataTable, dateZhCN, zhCN } from 'naive-ui';
 import { columnMeta, employees } from '../grid-data';
+import {
+    buildGroupTree,
+    compareValues,
+    fieldFromHeaderText,
+    fieldTitle,
+    formatDate,
+    formatGroupValue,
+    formatNumber,
+    formatValue,
+} from '../grid-grouping';
 
 const wrapRef = ref(null);
+const tableRef = ref(null);
 const virtualScroll = ref(true);
-const groupField = ref('');
+const groupFields = ref([]);
+const expandedRowKeys = ref([]);
+const sortState = ref({ field: '', type: '' });
+const contextMenu = ref({ visible: false, x: 0, y: 0, field: '' });
 const currentPage = ref(1);
 const pageSize = ref(1000);
 const tableHeight = ref(400);
@@ -74,23 +105,8 @@ const frozenFields = ref(new Set(columnMeta.filter((meta) => meta.fixed).map((me
 const numberFormatter = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });
 const fieldTitles = Object.fromEntries(columnMeta.map((meta) => [meta.field, meta.title]));
 
-function formatNumber(value, meta) {
-    if (value === null || typeof value === 'undefined' || value === '') return '';
-    if (meta.format === 'currency') return `¥${numberFormatter.format(Number(value))}`;
-    return numberFormatter.format(Number(value));
-}
-
-function formatDate(value) {
-    if (!value) return '';
-    const date = value instanceof Date ? value : new Date(value);
-    const pad = (part) => String(part).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-}
-
-function formatGroupValue(value) {
-    if (value instanceof Date) return formatDate(value);
-    if (typeof value === 'boolean') return value ? '是' : '否';
-    return String(value);
+function titleOf(field) {
+    return fieldTitles[field] || fieldTitle(field);
 }
 
 // 分组行没有业务字段，只有第一列渲染汇总文本
@@ -100,12 +116,6 @@ function isGroupRow(row) {
 
 function rowKey(row) {
     return row.__gk ?? row.id;
-}
-
-function compareValues(a, b) {
-    if (a instanceof Date || b instanceof Date) return new Date(a) - new Date(b);
-    if (typeof a === 'number' && typeof b === 'number') return a - b;
-    return formatGroupValue(a).localeCompare(formatGroupValue(b), 'zh-CN');
 }
 
 function valueFilterOptions(field) {
@@ -155,10 +165,41 @@ function makeFilter(meta) {
     };
 }
 
-function renderHeader(meta, isFirst) {
+function toggleSort(field) {
+    const current = sortState.value;
+    if (current.field !== field) {
+        sortState.value = { field, type: 'asc' };
+    } else if (current.type === 'asc') {
+        sortState.value = { field, type: 'desc' };
+    } else {
+        sortState.value = { field: '', type: '' };
+    }
+}
+
+function renderHeader(meta) {
+    const grouped = groupFields.value.length > 0;
+    const activeSort = grouped && sortState.value.field === meta.field ? sortState.value.type : '';
     return () =>
         h('div', { class: 'naive-header-cell' }, [
-            h('span', meta.title),
+            h(
+                'span',
+                {
+                    class: ['naive-col-title', { sortable: grouped }],
+                    title: grouped ? '点击切换升序 / 降序 / 不排序' : '',
+                    onClick: grouped
+                        ? (event) => {
+                              event.stopPropagation();
+                              toggleSort(meta.field);
+                          }
+                        : undefined,
+                },
+                [
+                    meta.title,
+                    activeSort
+                        ? h('span', { class: 'naive-sort-mark' }, activeSort === 'asc' ? '↑' : '↓')
+                        : null,
+                ]
+            ),
             h(
                 'span',
                 { class: 'winforms-handles' },
@@ -194,26 +235,80 @@ function renderHeader(meta, isFirst) {
         ]);
 }
 
+// 分组时按应用侧 sortState 对叶子数据排序后再建树，这样排序和分组可以叠加
+const sortedEmployees = computed(() => {
+    const { field, type } = sortState.value;
+    if (!groupFields.value.length || !field || !type) return employees;
+    const result = employees.slice();
+    result.sort((a, b) => {
+        const compared = compareValues(a[field], b[field]);
+        return type === 'asc' ? compared : -compared;
+    });
+    return result;
+});
+
+const groupTree = computed(() =>
+    groupFields.value.length ? buildGroupTree(sortedEmployees.value, groupFields.value) : []
+);
+
+const displayData = computed(() => (groupFields.value.length ? groupTree.value : employees));
+
+const expandedSet = computed(() => new Set(expandedRowKeys.value));
+
+// 按当前展开状态遍历树，计算每一行的行号（分组树里数据行不重复编号）
+const rowNumberMap = computed(() => {
+    const map = new Map();
+    const visibleRows = [];
+    const walk = (nodes) => {
+        nodes.forEach((node) => {
+            visibleRows.push(node);
+            if (node.__group && expandedSet.value.has(node.id)) {
+                walk(node.children || []);
+            }
+        });
+    };
+    if (groupFields.value.length) walk(groupTree.value);
+    else visibleRows.push(...employees);
+
+    visibleRows.forEach((row, index) => {
+        if (!row.__group) map.set(row.id, index + 1);
+    });
+    return map;
+});
+
 // Naive UI 没有内置行号列（列 type 仅支持 selection / expand），只能自定义一列：
-// 未分组时用页码 + 页内索引（虚拟滚动下 index 仍是完整页内索引），
-// 分组时树形子节点共享父级索引，改用 rowNumberById（按分组展开后的数据行顺序编号）。
+// 未分组时用页码 + 页内索引；分组时树形子节点共享父级索引，改用 rowNumberMap。
 const columns = computed(() => {
+    const grouped = groupFields.value.length > 0;
     const rowNumberColumn = {
         key: '__rowNo',
         title: '行号',
-        width: 64,
+        // 分组标题渲染在首列，需预留足够宽度展示“部门 + 条数 + 平均薪资”和多级缩进
+        width: grouped ? 380 : 64,
         align: 'right',
         fixed: 'left',
         render: (row, index) => {
             if (isGroupRow(row)) {
-                return h('span', { class: 'naive-group-label' }, row.__label);
+                const arrow = expandedSet.value.has(row.id) ? '▼' : '▶';
+                const indent = '　'.repeat(row.__depth || 0);
+                return h(
+                    'span',
+                    {
+                        class: 'naive-group-label',
+                        onClick: (event) => {
+                            event.stopPropagation();
+                            toggleGroup(row);
+                        },
+                    },
+                    `${indent}${arrow} ${row.__label}  |  ${row.__count} 条  |  平均薪资 ¥${numberFormatter.format(row.__avg)}`
+                );
             }
-            if (groupField.value) return String(rowNumberById.value.get(row.id) ?? '');
+            if (grouped) return String(rowNumberMap.value.get(row.id) ?? '');
             return String((currentPage.value - 1) * pageSize.value + index + 1);
         },
     };
     // 树形展开箭头挂在第一列（行号列）
-    if (groupField.value) rowNumberColumn.tree = true;
+    if (grouped) rowNumberColumn.tree = true;
 
     return [
         rowNumberColumn,
@@ -224,66 +319,26 @@ const columns = computed(() => {
             width: meta.width + 50,
             align: meta.align || 'left',
             resizable: true,
-            sorter: groupField.value ? false : (a, b) => compareValues(a[meta.field], b[meta.field]),
-            filter: groupField.value ? undefined : makeFilter(meta),
-            filterOptions: groupField.value ? undefined : makeFilterOptions(meta),
+            sorter: grouped ? false : (a, b) => compareValues(a[meta.field], b[meta.field]),
+            filter: grouped ? undefined : makeFilter(meta),
+            filterOptions: grouped ? undefined : makeFilterOptions(meta),
             fixed: frozenFields.value.has(meta.field) ? 'left' : undefined,
             render: (row) => {
                 if (isGroupRow(row)) return '';
-                const value = row[meta.field];
-                if (meta.type === 'number') return formatNumber(value, meta);
-                if (meta.type === 'date') return formatDate(value);
-                if (meta.type === 'boolean') return value ? '是' : '否';
-                return value;
+                return formatValue(row[meta.field], meta);
             },
         })),
     ];
 });
 
-const totalColumnWidth = computed(() =>
-    64 + columnMeta.reduce((sum, meta) => sum + (meta.width || 100) + 50, 0)
+const totalColumnWidth = computed(
+    () =>
+        (groupFields.value.length ? 380 : 64) +
+        columnMeta.reduce((sum, meta) => sum + (meta.width || 100) + 50, 0)
 );
 
-// naive-ui 没有 group-by，分组用树形数据（children）表达
-const displayData = computed(() => {
-    if (!groupField.value) return employees;
-
-    const field = groupField.value;
-    const groups = new Map();
-
-    employees.forEach((row) => {
-        const key = formatGroupValue(row[field]);
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(row);
-    });
-
-    return [...groups.entries()].map(([key, rows]) => {
-        const total = rows.reduce((sum, row) => sum + Number(row.salary || 0), 0);
-        const average = rows.length ? Math.round(total / rows.length) : 0;
-        return {
-            __group: true,
-            __gk: `g:${field}:${key}`,
-            __label: `${fieldTitles[field]}：${key}  |  ${rows.length} 条  |  平均薪资 ¥${numberFormatter.format(average)}`,
-            children: rows,
-        };
-    });
-});
-
 // 树形分组与虚拟滚动同时开时行高不稳定，分组时强制关闭虚拟滚动
-const effectiveVirtualScroll = computed(() => virtualScroll.value && !groupField.value);
-
-// 分组模式下行号表：按 displayData 展开后的数据行顺序编号（1..1000）
-const rowNumberById = computed(() => {
-    const map = new Map();
-    let number = 0;
-    displayData.value.forEach((row) => {
-        const rows = row.children ? row.children : [row];
-        rows.forEach((item) => {
-            if (!item.__group) map.set(item.id, ++number);
-        });
-    });
-    return map;
-});
+const effectiveVirtualScroll = computed(() => virtualScroll.value && !groupFields.value.length);
 
 const pagination = computed(() => ({
     page: currentPage.value,
@@ -297,7 +352,8 @@ const pagination = computed(() => ({
         pageSize.value = size;
         currentPage.value = 1;
     },
-    prefix: ({ itemCount }) => `共 ${numberFormatter.format(itemCount || 0)} 条`,
+    prefix: ({ itemCount }) =>
+        `共 ${numberFormatter.format(groupFields.value.length ? employees.length : itemCount || 0)} 条`,
 }));
 
 const totalSalary = employees.reduce((sum, row) => sum + row.salary, 0);
@@ -316,13 +372,42 @@ function summary() {
     };
 }
 
-function onGroupDrop(event) {
-    const field = event.dataTransfer.getData('text/plain');
-    if (fieldTitles[field]) groupField.value = field;
+function onExpandedChange(keys) {
+    expandedRowKeys.value = keys;
 }
 
-function clearGroup() {
-    groupField.value = '';
+function toggleGroup(row) {
+    if (!row?.__group) return;
+    const next = new Set(expandedRowKeys.value);
+    if (next.has(row.id)) next.delete(row.id);
+    else next.add(row.id);
+    expandedRowKeys.value = [...next];
+}
+
+function addGroup(field) {
+    if (!columnMeta.some((meta) => meta.field === field) || groupFields.value.includes(field)) return;
+    groupFields.value.push(field);
+    expandedRowKeys.value = [];
+    sortState.value = { field: '', type: '' };
+    currentPage.value = 1;
+}
+
+function removeGroup(field) {
+    groupFields.value = groupFields.value.filter((item) => item !== field);
+    expandedRowKeys.value = [];
+    currentPage.value = 1;
+}
+
+function clearGroups() {
+    groupFields.value = [];
+    expandedRowKeys.value = [];
+    sortState.value = { field: '', type: '' };
+    currentPage.value = 1;
+}
+
+function onGroupDrop(event) {
+    const field = event.dataTransfer.getData('text/plain');
+    addGroup(field);
 }
 
 function toggleFrozen(field) {
@@ -330,6 +415,47 @@ function toggleFrozen(field) {
     if (next.has(field)) next.delete(field);
     else next.add(field);
     frozenFields.value = next;
+}
+
+function openContextMenu(event, field) {
+    contextMenu.value = { visible: true, x: event.clientX, y: event.clientY, field };
+}
+
+function closeContextMenu() {
+    contextMenu.value.visible = false;
+}
+
+function onWrapperContextMenu(event) {
+    const headerCell = event.target.closest('th');
+    if (!headerCell || !wrapRef.value?.contains(headerCell)) return;
+    const field = fieldFromHeaderText(headerCell.textContent);
+    if (!field) return;
+    event.preventDefault();
+    openContextMenu(event, field);
+}
+
+function menuSort(order) {
+    const field = contextMenu.value.field;
+    if (groupFields.value.length) {
+        sortState.value = { field: order ? field : '', type: order || '' };
+    } else if (!order) {
+        tableRef.value?.clearSorter?.();
+        sortState.value = { field: '', type: '' };
+    } else {
+        tableRef.value?.sort?.(field, order);
+    }
+    currentPage.value = 1;
+    closeContextMenu();
+}
+
+function menuGroup() {
+    addGroup(contextMenu.value.field);
+    closeContextMenu();
+}
+
+function menuClearGroups() {
+    clearGroups();
+    closeContextMenu();
 }
 
 let resizeObserver;
@@ -343,10 +469,18 @@ onMounted(() => {
     updateHeight();
     resizeObserver = new ResizeObserver(updateHeight);
     resizeObserver.observe(wrapRef.value);
+    document.addEventListener('click', closeContextMenu);
 });
 
 onBeforeUnmount(() => {
     resizeObserver?.disconnect();
+    document.removeEventListener('click', closeContextMenu);
+});
+
+watch(groupFields, () => {
+    if (!groupFields.value.length) {
+        expandedRowKeys.value = [];
+    }
 });
 </script>
 
@@ -414,6 +548,7 @@ onBeforeUnmount(() => {
     margin-right: 12px;
     color: #555;
     font-weight: 600;
+    white-space: nowrap;
 }
 
 .group-panel-empty {
@@ -465,6 +600,16 @@ onBeforeUnmount(() => {
     white-space: nowrap;
 }
 
+:deep(.naive-col-title.sortable) {
+    cursor: pointer;
+}
+
+:deep(.naive-sort-mark) {
+    margin-left: 2px;
+    color: #2b6cb0;
+    font-weight: 600;
+}
+
 :deep(.n-data-table-th),
 :deep(.n-data-table-th__title) {
     white-space: nowrap;
@@ -491,5 +636,37 @@ onBeforeUnmount(() => {
 :deep(.naive-group-label) {
     font-weight: 600;
     color: #244;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+/* 隐藏 naive 自带的树形展开箭头：它会在首列另起一行导致行高翻倍，统一用分组标题里的 ▶ / ▼ 展开 */
+.naive-page :deep(.n-data-table-expand-trigger) {
+    display: none !important;
+}
+
+.context-menu {
+    position: fixed;
+    z-index: 3000;
+    display: flex;
+    flex-direction: column;
+    min-width: 140px;
+    padding: 4px;
+    border: 1px solid #bcbcbc;
+    background: #fff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.context-menu button {
+    padding: 5px 8px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.context-menu button:hover {
+    background: #e8f0fb;
 }
 </style>

@@ -3,25 +3,44 @@
         <div class="grid-toolbar">
             <div class="grid-tips">
                 <strong>{{ employees.length }} 行 / {{ columnMeta.length }} 列</strong>
-                <span>TinyGrid 内置行号列（type="index"）+ 分页，默认每页 50 条（可切 1000 条压测）</span>
-                <span>开启 optimization 虚拟滚动</span>
+                <span>内置分页，默认每页 50 条（可切 1000 条压测）</span>
                 <span>点击列头排序</span>
+                <span>右键列头：排序 / 分组</span>
+                <span>分组后点 ▶ 展开 / ▼ 折叠</span>
             </div>
         </div>
 
-        <div ref="gridHostRef" class="table-wrap">
+        <div class="group-panel" :class="{ 'has-groups': groupFields.length > 0 }">
+            <span class="group-panel-label">分组面板</span>
+            <span v-if="groupFields.length === 0" class="group-panel-empty">
+                右键列头，选择“通过该列分组”
+            </span>
+            <div v-else class="group-chips">
+                <span v-for="field in groupFields" :key="field" class="group-chip">
+                    {{ titleOf(field) }}
+                    <button type="button" title="取消分组" @click="removeGroup(field)">×</button>
+                </span>
+                <button type="button" class="clear-groups" @click="clearGroups">清除分组</button>
+            </div>
+        </div>
+
+        <div ref="gridHostRef" class="table-wrap" @contextmenu="onWrapperContextMenu">
             <tiny-grid
+                ref="gridRef"
                 :data="pagedRows"
                 :columns="gridColumns"
                 :start-index="(currentPage - 1) * pageSize"
-                :optimization="optimization"
+                :optimization="gridOptimization"
                 :remote-sort="true"
+                :row-class-name="rowClassName"
+                :span-method="spanMethod"
                 :height="gridHeight"
                 size="mini"
                 border
                 stripe
                 show-overflow
                 @sort-change="onSortChange"
+                @cell-click="onCellClick"
             />
         </div>
 
@@ -29,73 +48,64 @@
             <tiny-pager
                 :current-page="currentPage"
                 :page-size="pageSize"
-                :total="employees.length"
+                :total="totalRows"
                 :page-sizes="[20, 50, 100, 200, 1000]"
                 layout="total, sizes, prev, pager, next, jumper"
                 align="left"
                 @page-change="onPageChange"
             />
         </div>
+
+        <div
+            v-if="contextMenu.visible"
+            class="context-menu"
+            :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
+            @click.stop
+        >
+            <button type="button" @click="menuSort('asc')">升序</button>
+            <button type="button" @click="menuSort('desc')">降序</button>
+            <button type="button" @click="menuSort('')">不排序</button>
+            <button type="button" @click="menuGroup">通过该列分组</button>
+            <button type="button" @click="menuClearGroups">取消所有分组</button>
+        </div>
     </div>
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import TinyGrid from '@opentiny/vue-grid';
 import TinyPager from '@opentiny/vue-pager';
 import '@opentiny/vue-theme/base/index.css';
 import { columnMeta, employees } from '../grid-data';
+import {
+    buildGroupRows,
+    compareValues,
+    fieldFromHeaderText,
+    formatValue,
+    groupRowText,
+    visibleGroupRows,
+} from '../grid-grouping';
 
+const gridRef = ref(null);
+const gridHostRef = ref(null);
+const gridHeight = ref(400);
 const currentPage = ref(1);
 const pageSize = ref(50);
 const sortState = ref({ field: '', type: '' });
-const gridHostRef = ref(null);
-const gridHeight = ref(400);
+const groupFields = ref([]);
+const expandedGroups = ref(new Set());
+const contextMenu = ref({ visible: false, x: 0, y: 0, field: '' });
 
 // TinyGrid 虚拟滚动：滚动时只渲染可视区域的行
 const optimization = { scrollX: { gt: 100 }, scrollY: { gt: 100 }, delayHover: 250 };
+// 分组行使用 span-method 合并整行，分组时关闭纵向虚拟滚动，避免行高/合并单元格错位
+const gridOptimization = computed(() =>
+    groupFields.value.length ? { scrollX: { gt: 100 }, delayHover: 250 } : optimization
+);
 
-const numberFormatter = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });
-
-function formatNumber(value, meta) {
-    if (value === null || typeof value === 'undefined' || value === '') return '';
-    if (meta.format === 'currency') return `¥${numberFormatter.format(Number(value))}`;
-    return numberFormatter.format(Number(value));
+function titleOf(field) {
+    return columnMeta.find((meta) => meta.field === field)?.title || field;
 }
-
-function formatDate(value) {
-    if (!value) return '';
-    const date = value instanceof Date ? value : new Date(value);
-    const pad = (part) => String(part).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-}
-
-function formatValue(value, meta) {
-    if (meta.type === 'number') return formatNumber(value, meta);
-    if (meta.type === 'date') return formatDate(value);
-    if (meta.type === 'boolean') return value ? '是' : '否';
-    return value;
-}
-
-function compareValues(a, b) {
-    if (a instanceof Date || b instanceof Date) return new Date(a) - new Date(b);
-    if (typeof a === 'number' && typeof b === 'number') return a - b;
-    return String(a).localeCompare(String(b), 'zh-CN');
-}
-
-const gridColumns = [
-    // TinyGrid 内置行号列：type: 'index'，按 start-index + seq 编号
-    { type: 'index', title: '行号', width: 64, align: 'right', fixed: 'left' },
-    ...columnMeta.map((meta) => ({
-        field: meta.field,
-        title: meta.title,
-        width: meta.width,
-        align: meta.align || 'left',
-        fixed: meta.fixed ? 'left' : undefined,
-        sortable: true,
-        formatText: ({ cellValue }) => formatValue(cellValue, meta),
-    })),
-];
 
 const sortedRows = computed(() => {
     const { field, type } = sortState.value;
@@ -109,14 +119,74 @@ const sortedRows = computed(() => {
     return result;
 });
 
+const groupedRows = computed(() =>
+    groupFields.value.length
+        ? visibleGroupRows(buildGroupRows(sortedRows.value, groupFields.value), expandedGroups.value)
+        : sortedRows.value
+);
+
+const totalRows = computed(() => groupedRows.value.length);
+
 const pagedRows = computed(() => {
     const start = (currentPage.value - 1) * pageSize.value;
-    return sortedRows.value.slice(start, start + pageSize.value);
+    return groupedRows.value.slice(start, start + pageSize.value);
 });
+
+// 行号与分组标题文本映射
+const rowTextById = computed(() => {
+    const map = new Map();
+    const start = (currentPage.value - 1) * pageSize.value;
+    pagedRows.value.forEach((row, index) => {
+        map.set(row.id, row.__group ? groupRowText(row, expandedGroups.value) : start + index + 1);
+    });
+    return map;
+});
+
+const gridColumns = computed(() => {
+    const grouped = groupFields.value.length > 0;
+    return [
+        // 不使用内置 type:'index'，改为普通列以便分组行把标题合并显示在首列
+        {
+            field: '__rowNo',
+            title: '行号',
+            width: 64,
+            align: 'right',
+            // TinyGrid 的 span-method 遇到固定列会按固定列边界截断 colspan，分组时取消固定列以合并整行
+            fixed: grouped ? undefined : 'left',
+            formatText: ({ row }) => {
+                if (row?.__group) return groupRowText(row, expandedGroups.value);
+                return rowTextById.value.get(row?.id) ?? '';
+            },
+        },
+        ...columnMeta.map((meta) => ({
+            field: meta.field,
+            title: meta.title,
+            width: meta.width,
+            align: meta.align || 'left',
+            fixed: !grouped && meta.fixed ? 'left' : undefined,
+            sortable: true,
+            formatText: ({ cellValue, row }) => (row?.__group ? '' : formatValue(cellValue, meta)),
+        })),
+    ];
+});
+
+function rowClassName({ row }) {
+    return row?.__group ? 'group-row' : '';
+}
+
+function spanMethod({ row, $columnIndex }) {
+    if (!row?.__group) return { rowspan: 1, colspan: 1 };
+    if ($columnIndex === 0) return { rowspan: 1, colspan: gridColumns.value.length };
+    return { rowspan: 0, colspan: 0 };
+}
 
 function onSortChange({ property, order }) {
     sortState.value = { field: order ? property : '', type: order || '' };
     currentPage.value = 1;
+}
+
+function onCellClick(params) {
+    if (params?.row?.__group) toggleGroup(params.row);
 }
 
 function onPageChange({ currentPage: nextPage, pageSize: nextSize }) {
@@ -126,6 +196,69 @@ function onPageChange({ currentPage: nextPage, pageSize: nextSize }) {
     } else {
         currentPage.value = nextPage;
     }
+}
+
+function addGroup(field) {
+    if (!columnMeta.some((meta) => meta.field === field) || groupFields.value.includes(field)) return;
+    groupFields.value.push(field);
+    expandedGroups.value = new Set();
+    currentPage.value = 1;
+}
+
+function removeGroup(field) {
+    groupFields.value = groupFields.value.filter((item) => item !== field);
+    expandedGroups.value = new Set();
+    currentPage.value = 1;
+}
+
+function clearGroups() {
+    groupFields.value = [];
+    expandedGroups.value = new Set();
+    currentPage.value = 1;
+}
+
+function toggleGroup(row) {
+    if (!row?.__group) return;
+    const next = new Set(expandedGroups.value);
+    if (next.has(row.__id)) next.delete(row.__id);
+    else next.add(row.__id);
+    expandedGroups.value = next;
+    currentPage.value = 1;
+}
+
+function openContextMenu(event, field) {
+    contextMenu.value = { visible: true, x: event.clientX, y: event.clientY, field };
+}
+
+function closeContextMenu() {
+    contextMenu.value.visible = false;
+}
+
+function onWrapperContextMenu(event) {
+    const headerCell = event.target.closest('th, .tiny-grid-header__column');
+    if (!headerCell || !gridHostRef.value?.contains(headerCell)) return;
+    const field = fieldFromHeaderText(headerCell.textContent);
+    if (!field) return;
+    event.preventDefault();
+    openContextMenu(event, field);
+}
+
+function menuSort(type) {
+    sortState.value = { field: type ? contextMenu.value.field : '', type };
+    currentPage.value = 1;
+    closeContextMenu();
+    gridRef.value?.clearSort?.();
+    if (type) gridRef.value?.sort?.(contextMenu.value.field, type);
+}
+
+function menuGroup() {
+    addGroup(contextMenu.value.field);
+    closeContextMenu();
+}
+
+function menuClearGroups() {
+    clearGroups();
+    closeContextMenu();
 }
 
 async function updateGridHeight() {
@@ -140,10 +273,16 @@ onMounted(() => {
     updateGridHeight();
     resizeObserver = new ResizeObserver(updateGridHeight);
     resizeObserver.observe(gridHostRef.value);
+    document.addEventListener('click', closeContextMenu);
 });
 
 onBeforeUnmount(() => {
     resizeObserver?.disconnect();
+    document.removeEventListener('click', closeContextMenu);
+});
+
+watch(totalRows, () => {
+    if ((currentPage.value - 1) * pageSize.value >= totalRows.value) currentPage.value = 1;
 });
 </script>
 
@@ -180,6 +319,62 @@ onBeforeUnmount(() => {
     color: var(--text-h);
 }
 
+.group-panel {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    min-height: 30px;
+    margin-bottom: 8px;
+    padding: 3px 8px;
+    border: 1px dashed #b8b8b8;
+    background: linear-gradient(180deg, #fff 0%, #f2f2f2 100%);
+    font-size: 13px;
+}
+
+.group-panel.has-groups {
+    border-style: solid;
+}
+
+.group-panel-label {
+    margin-right: 12px;
+    color: #555;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.group-panel-empty {
+    color: #999;
+}
+
+.group-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.group-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    border: 1px solid #b8c7d9;
+    background: #e8f0fb;
+}
+
+.group-chip button,
+.clear-groups {
+    border: 0;
+    background: transparent;
+    color: #466;
+    cursor: pointer;
+}
+
+.clear-groups {
+    margin-left: 4px;
+    text-decoration: underline;
+}
+
 .table-wrap {
     display: flex;
     flex: 1 1 auto;
@@ -200,7 +395,45 @@ onBeforeUnmount(() => {
 :deep(.tiny-grid-header__column .tiny-grid-cell-text) {
     white-space: nowrap;
 }
+
+:deep(.tiny-grid-body__row.group-row) {
+    cursor: pointer;
+}
+
+:deep(.tiny-grid-body__row.group-row td) {
+    background: #eef3fb !important;
+    color: #244;
+    font-weight: 600;
+}
+
+:deep(.tiny-grid-body__row.group-row .tiny-grid-cell) {
+    justify-content: flex-start !important;
+    text-align: left !important;
+    white-space: nowrap;
+}
+
+.context-menu {
+    position: fixed;
+    z-index: 3000;
+    display: flex;
+    flex-direction: column;
+    min-width: 140px;
+    padding: 4px;
+    border: 1px solid #bcbcbc;
+    background: #fff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.context-menu button {
+    padding: 5px 8px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.context-menu button:hover {
+    background: #e8f0fb;
+}
 </style>
-
-
-
